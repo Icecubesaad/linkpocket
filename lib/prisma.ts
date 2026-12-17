@@ -1,6 +1,17 @@
 import { PrismaClient } from "@prisma/client";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+
+function ensureWritableDir(dir: string): boolean {
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.accessSync(dir, fs.constants.W_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function resolveDatabaseUrl(): string {
   const configured = process.env.DATABASE_URL?.trim();
@@ -9,24 +20,25 @@ function resolveDatabaseUrl(): string {
       const filePart = configured.slice("file:".length).split("?")[0];
       if (filePart && filePart !== ":memory:") {
         const absPath = path.isAbsolute(filePart) ? filePart : path.resolve(process.cwd(), filePart);
-        fs.mkdirSync(path.dirname(absPath), { recursive: true });
+        ensureWritableDir(path.dirname(absPath));
       }
     }
     return configured;
   }
 
-  let dataDir = path.join(process.cwd(), "data");
-  try {
-    if (fs.existsSync("/data") && fs.statSync("/data").isDirectory()) {
-      fs.accessSync("/data", fs.constants.W_OK);
-      dataDir = "/data";
+  const candidates = ["/data", path.join(process.cwd(), "data")];
+  for (const dir of candidates) {
+    if (dir === "/data" && !fs.existsSync("/data")) continue;
+    if (ensureWritableDir(dir)) {
+      const url = `file:${path.join(dir, "linkpocket.db")}`;
+      process.env.DATABASE_URL = url;
+      return url;
     }
-  } catch {
-    // Fall back to ./data inside the working directory.
   }
 
-  fs.mkdirSync(dataDir, { recursive: true });
-  const fallbackUrl = `file:${path.join(dataDir, "linkpocket.db")}`;
+  const tmpDir = path.join(os.tmpdir(), "linkpocket-data");
+  ensureWritableDir(tmpDir);
+  const fallbackUrl = `file:${path.join(tmpDir, "linkpocket.db")}`;
   process.env.DATABASE_URL = fallbackUrl;
   return fallbackUrl;
 }
