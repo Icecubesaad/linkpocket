@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { ensureSchema, prisma } from "@/lib/prisma";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -20,6 +20,7 @@ function parseBookmark(value: unknown) {
 
 export async function GET(_request: Request, { params }: RouteContext) {
   const { id } = await params;
+  await ensureSchema();
   const bookmark = await prisma.bookmark.findUnique({ where: { id } });
   return bookmark ? NextResponse.json(bookmark) : NextResponse.json({ error: `Bookmark ${id} was not found` }, { status: 404 });
 }
@@ -31,6 +32,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
   const parsed = parseBookmark(body);
   if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 422 });
   try {
+    await ensureSchema();
     const bookmark = await prisma.bookmark.update({ where: { id }, data: parsed.data });
     return NextResponse.json(bookmark);
   } catch (error) {
@@ -43,6 +45,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
 export async function DELETE(_request: Request, { params }: RouteContext) {
   const { id } = await params;
   try {
+    await ensureSchema();
     await prisma.bookmark.delete({ where: { id } });
     return new NextResponse(null, { status: 204 });
   } catch (error) {

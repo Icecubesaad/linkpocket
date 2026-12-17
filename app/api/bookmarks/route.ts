@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { ensureSchema, prisma } from "@/lib/prisma";
 
 function parseBookmark(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return { error: "A JSON object is required" };
@@ -18,6 +18,7 @@ function parseBookmark(value: unknown) {
 
 export async function GET() {
   try {
+    await ensureSchema();
     const bookmarks = await prisma.bookmark.findMany({ orderBy: { createdAt: "desc" } });
     return NextResponse.json(bookmarks);
   } catch {
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
   const parsed = parseBookmark(body);
   if ("error" in parsed) return NextResponse.json({ error: parsed.error }, { status: 422 });
   try {
+    await ensureSchema();
     const bookmark = await prisma.bookmark.create({ data: parsed.data });
     return NextResponse.json(bookmark, { status: 201 });
   } catch (error) {
